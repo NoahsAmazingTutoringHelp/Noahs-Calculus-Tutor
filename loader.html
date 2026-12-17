@@ -345,6 +345,7 @@
         }
         function closeLoader() {
             try { window.close(); } catch (e) {}
+            setTimeout(function () { try { window.location.replace('about:blank'); } catch (e) {} }, 700);
         }
         function autoOpen() {
             if (launched || !loaded) return;
