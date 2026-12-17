@@ -1,0 +1,674 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="skate. 3 Rust Engine — an unofficial fan game. Not made by EA.">
+<meta name="theme-color" content="#000000">
+<title>skate. 3 — Fan Game</title>
+<style>
+  :root {
+    --fe-ink: #f2f8fc;
+    --fe-dim: #7f9fb3;
+    --fe-glow: #36b3ff;
+    --fe-accent: #3fc1ff;
+    --fe-panel: rgba(4, 9, 14, .9);
+    --fe-line: rgba(120, 190, 230, .24);
+    --fe-font: Futura, 'Futura Std', 'Futura PT', 'Century Gothic', 'Avenir Next', 'Trebuchet MS', sans-serif;
+
+    --fe-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  html, body { margin: 0; height: 100%; background: #000; color: var(--fe-ink); font: 15px/1.45 system-ui, sans-serif; overflow: hidden; }
+  #stage { position: fixed; inset: 0; }
+  canvas#skate-canvas { width: 100%; height: 100%; display: block; outline: none; }
+
+  #panel { position: fixed; inset: 0; z-index: 2; background: #000; user-select: none; -webkit-user-select: none; }
+  #panel.hidden { display: none; }
+  .fe-stage { position: absolute; left: 50%; top: 50%; width: 1280px; height: 720px; transform-origin: 50% 50%; overflow: hidden; }
+  .fe-text { display: inline-block; vertical-align: middle; font-family: var(--fe-font); font-weight: 800; letter-spacing: .02em; white-space: pre; }
+  .fe-wordmark { font-family: var(--fe-font); font-weight: 800; letter-spacing: -.045em; color: #fff; line-height: .9; }
+  .fe-black { position: absolute; inset: 0; background: #000; }
+  .fe-fade { animation: fe-fade-in .6s ease-out both; }
+  @keyframes fe-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  .fe-backdrop { position: absolute; inset: 0;
+    background:
+      radial-gradient(120% 90% at 30% 20%, rgba(40, 110, 160, .28), transparent 60%),
+      radial-gradient(90% 80% at 90% 100%, rgba(10, 50, 80, .45), transparent 70%),
+      linear-gradient(180deg, #08131c 0%, #03070b 100%); }
+  .fe-backdrop::before { content: ''; position: absolute; inset: 0; background-image: var(--fe-noise, none); background-size: 128px; opacity: .35; mix-blend-mode: screen; }
+  .fe-backdrop::after { content: ''; position: absolute; inset: 0; background: var(--fe-grain); opacity: .07; mix-blend-mode: overlay; }
+  .fe-globe { position: absolute; right: -170px; bottom: -190px; width: 620px; opacity: .16; image-rendering: auto; }
+  .fe-vignette { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(130% 100% at 50% 45%, transparent 55%, rgba(0, 0, 0, .75) 100%); }
+
+  .fe-header { position: absolute; left: 228px; top: 40px; }
+  .fe-banner { display: block; width: 488px; height: 61px; border-radius: 3px; box-shadow: 0 6px 18px rgba(0, 0, 0, .45); }
+  .fe-banner.fe-missing { position: relative; background: linear-gradient(90deg, #0d2f4a, #1d5f8c 60%, #2f86bd); overflow: hidden; }
+  .fe-banner.fe-missing::after { content: 'PORT CARVERTON'; position: absolute; left: 18px; top: 50%; transform: translateY(-50%); font: 800 26px/1 var(--fe-font); letter-spacing: .08em; color: rgba(255, 255, 255, .92); }
+  .fe-crumb { margin-top: 12px; display: flex; align-items: center; gap: 4px; }
+  .fe-chevron { width: 14px; height: 14px; margin: 0 4px; }
+  .fe-cats { display: flex; align-items: center; gap: 18px; margin-top: 12px; height: 56px; }
+  .fe-cat { width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; cursor: pointer; opacity: .8; }
+  .fe-cat img { width: 34px; height: 34px; }
+  .fe-cat.on { width: 56px; height: 56px; opacity: 1; filter: drop-shadow(0 0 8px rgba(80, 190, 255, .75)); }
+  .fe-cat.on img { width: 56px; height: 56px; }
+  .fe-cat .fe-missing { width: 22px; height: 22px; border-radius: 50%; border: 3px solid #3a6f94; box-sizing: border-box; }
+  .fe-cat.on .fe-missing { width: 40px; height: 40px; border-color: var(--fe-accent); box-shadow: 0 0 14px rgba(63, 193, 255, .7); }
+
+  .fe-rows { position: absolute; left: 226px; top: 252px; width: 640px; }
+  .fe-row { display: flex; align-items: center; gap: 14px; height: 40px; cursor: pointer; }
+  .fe-row.on { height: 64px; margin: 2px 0 6px; }
+  .fe-tile { position: relative; width: 30px; height: 30px; flex: none; }
+  .fe-row.on .fe-tile { width: 54px; height: 54px; }
+  .fe-tile-icon { position: absolute; inset: 0; width: 100%; height: 100%; filter: brightness(1.7) saturate(1.2); }
+  .fe-row.on .fe-tile-icon { filter: brightness(1.9) saturate(1.25) drop-shadow(0 0 7px rgba(80, 190, 255, .85)); }
+  .fe-tile-glow { position: absolute; inset: -12px; width: calc(100% + 24px); height: calc(100% + 24px); opacity: .3; }
+  .fe-tile .fe-missing { position: absolute; inset: 4px; border-radius: 3px; border: 2px solid #2d6386; transform: rotate(45deg); }
+  .fe-row.on .fe-tile .fe-missing { border-color: var(--fe-accent); box-shadow: 0 0 12px rgba(63, 193, 255, .6); }
+  .fe-row-words { display: flex; flex-direction: column; justify-content: center; }
+  .fe-row-help { margin-top: 2px; font-size: 14px; color: #b7d9ec; max-width: 560px; }
+
+  .fe-status { position: absolute; right: 80px; bottom: 96px; text-align: right; }
+  .fe-status-sub { margin-top: 2px; color: var(--fe-dim); font-size: 14px; }
+
+  .fe-hints { position: absolute; left: 228px; right: 80px; bottom: 34px; display: flex; gap: 28px; align-items: center; border-top: 1px solid var(--fe-line); padding-top: 12px; }
+  .fe-hint { display: flex; align-items: center; gap: 8px; }
+  .fe-button { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; padding: 0 5px; border-radius: 11px; background: #d9eef9; color: #082031; font: 800 12px/1 system-ui, sans-serif; }
+  .fe-button.a { background: #5fd35f; color: #062006; }
+  .fe-button.b { background: #ff5a4e; color: #2a0502; }
+
+  .fe-notice { position: absolute; left: 50%; top: 47%; transform: translate(-50%, -50%); width: 820px; text-align: center; }
+  .fe-notice-logo { display: block; width: max-content; margin: 0 auto 26px; }
+  .fe-notice-logo .fe-wordmark { font-size: 64px; }
+  .fe-notice-rule { width: 120px; height: 3px; margin: 18px auto 22px; background: var(--fe-accent); box-shadow: 0 0 12px rgba(63, 193, 255, .8); }
+  .fe-notice-body { color: #c9d8e2; font-size: 18px; line-height: 1.65; }
+  .fe-notice-body p { margin: 0 0 14px; }
+  .fe-notice-body b { color: #fff; }
+  .fe-contact { margin-top: 22px; display: inline-flex; align-items: center; gap: 12px; padding: 10px 18px; border: 1px solid var(--fe-line); border-radius: 4px; background: rgba(63, 193, 255, .06); }
+  .fe-contact-label { font: 800 13px/1 var(--fe-font); letter-spacing: .14em; color: var(--fe-dim); }
+  .fe-contact a { font: 800 20px/1 var(--fe-font); letter-spacing: .02em; color: #fff; text-decoration: none; border-bottom: 2px solid var(--fe-accent); padding-bottom: 2px; }
+  .fe-contact a:hover, .fe-contact a:focus-visible { color: var(--fe-accent); outline: none; }
+  .fe-notice-press { position: absolute; left: 0; right: 0; bottom: 56px; text-align: center; animation: fe-pulse 1.6s ease-in-out infinite; }
+
+  .fe-title-bg { position: absolute; inset: -40px; overflow: hidden;
+    background:
+      radial-gradient(60% 45% at 50% 52%, rgba(40, 140, 210, .22), transparent 70%),
+      linear-gradient(180deg, #02060a 0%, #061521 55%, #010305 100%); }
+
+  .fe-title-bg .fe-lights { position: absolute; inset: 0; opacity: .55; filter: blur(14px);
+    background:
+      radial-gradient(6px 6px at 10% 70%, #ffcf7a, transparent), radial-gradient(9px 9px at 22% 64%, #7fd3ff, transparent),
+      radial-gradient(7px 7px at 34% 72%, #ffe1a8, transparent), radial-gradient(11px 11px at 48% 66%, #4fb8ff, transparent),
+      radial-gradient(6px 6px at 61% 74%, #ffd08a, transparent), radial-gradient(8px 8px at 73% 63%, #9ee2ff, transparent),
+      radial-gradient(10px 10px at 86% 71%, #ffc66b, transparent), radial-gradient(7px 7px at 97% 66%, #6cc8ff, transparent);
+    background-size: 640px 100%; animation: fe-drift 38s linear infinite; }
+  .fe-title-bg .fe-lights.far { opacity: .3; filter: blur(22px); background-size: 420px 100%; transform: translateY(-60px); animation-duration: 70s; }
+  @keyframes fe-drift { from { background-position: 0 0; } to { background-position: -1280px 0; } }
+
+  .fe-title-floor { position: absolute; left: -10%; right: -10%; bottom: -40px; height: 300px; transform: perspective(500px) rotateX(62deg); transform-origin: 50% 100%;
+    background:
+      repeating-linear-gradient(90deg, rgba(120, 190, 230, .10) 0 2px, transparent 2px 120px),
+      repeating-linear-gradient(0deg, rgba(120, 190, 230, .08) 0 2px, transparent 2px 80px),
+      linear-gradient(180deg, transparent, rgba(30, 90, 130, .35));
+    animation: fe-roll 3s linear infinite; mask-image: linear-gradient(180deg, transparent, #000 40%); -webkit-mask-image: linear-gradient(180deg, transparent, #000 40%); }
+  @keyframes fe-roll { from { background-position: 0 0, 0 0, 0 0; } to { background-position: 0 0, 0 80px, 0 0; } }
+  .fe-grain { position: absolute; inset: -100px; background: var(--fe-grain); opacity: .09; mix-blend-mode: overlay; animation: fe-grain 1s steps(6) infinite; pointer-events: none; }
+  @keyframes fe-grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-40px, 20px); } 66% { transform: translate(30px, -30px); } 100% { transform: translate(0, 0); } }
+  .fe-letterbox { position: absolute; left: 0; right: 0; height: 44px; background: #000; z-index: 1; }
+  .fe-letterbox.top { top: 0; }
+  .fe-letterbox.bottom { bottom: 0; }
+
+  .fe-title { position: absolute; left: 0; right: 0; top: 170px; text-align: center; animation: fe-title-in 1.1s cubic-bezier(.2, .8, .2, 1) both; }
+  @keyframes fe-title-in { from { opacity: 0; transform: scale(1.12); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+  .fe-logo { display: inline-flex; align-items: flex-end; gap: 8px; filter: drop-shadow(0 0 26px rgba(70, 180, 255, .45)) drop-shadow(0 8px 0 rgba(0, 0, 0, .55)); }
+  .fe-logo .fe-wordmark { font-size: 150px; }
+  .fe-logo-three { position: relative; top: 6px; font: 900 190px/.8 var(--fe-font); letter-spacing: -.04em; color: transparent;
+    -webkit-text-stroke: 5px #fff; text-shadow: 0 0 30px rgba(63, 193, 255, .55); }
+  .fe-logo-three canvas { filter: drop-shadow(0 0 0 #fff); }
+  .fe-title-sub { margin-top: 22px; display: inline-flex; align-items: center; gap: 14px; }
+  .fe-title-sub::before, .fe-title-sub::after { content: ''; width: 70px; height: 2px; background: linear-gradient(90deg, transparent, var(--fe-accent)); }
+  .fe-title-sub::after { transform: scaleX(-1); }
+  .fe-press { position: absolute; left: 0; right: 0; bottom: 150px; text-align: center; animation: fe-pulse 1.3s ease-in-out infinite; cursor: pointer; }
+  @keyframes fe-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+  .fe-legal { position: absolute; left: 0; right: 0; bottom: 56px; z-index: 2; text-align: center; color: #6c8798; font-size: 12.5px; line-height: 1.6; }
+  .fe-legal a { color: #9cc6dc; text-decoration: none; border-bottom: 1px solid rgba(156, 198, 220, .4); }
+  .fe-legal a:hover { color: #fff; }
+
+  .fe-choice { position: absolute; left: 228px; top: 200px; width: 760px; }
+  .fe-choice-note { color: #a8c8da; font-size: 15px; max-width: 640px; margin: 10px 0 18px; }
+  .fe-choice-row { height: 46px; display: flex; align-items: center; cursor: pointer; padding-left: 8px; border-left: 3px solid transparent; }
+  .fe-choice-row.on { border-left-color: var(--fe-glow); background: linear-gradient(90deg, rgba(54, 179, 255, .16), transparent 70%); }
+  .fe-choice-help { margin-top: 16px; color: #cfe6f3; font-size: 16px; min-height: 2.8em; max-width: 640px; }
+  .fe-worlds { top: 186px; }
+  .fe-world-list { margin-top: 14px; max-height: 330px; overflow-y: auto; scrollbar-width: none; }
+  .fe-world-list::-webkit-scrollbar { display: none; }
+
+  .fe-panel { position: absolute; left: 228px; top: 170px; width: 820px; padding: 26px 30px; background: var(--fe-panel); border: 1px solid var(--fe-line); border-left: 4px solid var(--fe-accent); border-radius: 2px; box-shadow: 0 10px 40px rgba(0, 0, 0, .5); }
+  .fe-panel-body { margin-top: 14px; white-space: pre-wrap; color: #d5e8f3; font-size: 17px; line-height: 1.55; }
+  .fe-input { width: 100%; box-sizing: border-box; margin-top: 14px; padding: 10px 12px; font: 16px system-ui, sans-serif; background: #0c1a26; color: #e8f6ff; border: 1px solid #2c5574; border-radius: 2px; }
+  .fe-panel-buttons { margin-top: 14px; display: flex; gap: 10px; }
+  .fe-btn { font: 800 14px var(--fe-font); letter-spacing: .06em; text-transform: uppercase; padding: 9px 16px; background: #102a3f; color: #e8f6ff; border: 1px solid #2f6a91; border-radius: 2px; cursor: pointer; }
+  .fe-btn:hover { background: #1a4363; }
+
+  #loading { position: fixed; inset: 0; z-index: 3; overflow: hidden; background: #000; font-family: var(--fe-font); }
+
+  #loading[hidden] { display: none; }
+  .ld-shot { position: absolute; inset: -6%;
+    background:
+      radial-gradient(70% 60% at 72% 38%, rgba(54, 160, 230, .28), transparent 70%),
+      radial-gradient(50% 50% at 15% 85%, rgba(255, 170, 70, .10), transparent 70%),
+      linear-gradient(160deg, #0b1d2b 0%, #050c13 55%, #000 100%);
+    animation: ld-pan 24s ease-in-out infinite alternate; }
+  @keyframes ld-pan { from { transform: scale(1) translate(0, 0); } to { transform: scale(1.08) translate(-2%, 1%); } }
+
+  .ld-stripes { position: absolute; inset: -20%; transform: rotate(-14deg); opacity: .06;
+    background: repeating-linear-gradient(90deg, #fff 0 60px, transparent 60px 190px); }
+  .ld-grain { position: absolute; inset: -100px; background: var(--fe-grain); opacity: .1; mix-blend-mode: overlay; animation: fe-grain 1s steps(6) infinite; }
+  .ld-vignette { position: absolute; inset: 0; background: radial-gradient(120% 100% at 50% 45%, transparent 45%, rgba(0, 0, 0, .85) 100%); }
+  .ld-bar-top, .ld-bar-bottom { position: absolute; left: 0; right: 0; background: #000; }
+  .ld-bar-top { top: 0; height: 7vh; }
+  .ld-bar-bottom { bottom: 0; height: 15vh; border-top: 1px solid rgba(120, 190, 230, .14); }
+
+  .ld-brand { position: absolute; left: 6vw; top: 1.6vh; height: 4vh; display: flex; align-items: center; gap: 12px; }
+  .ld-brand-mark { font: 800 3.1vh/1 var(--fe-font); letter-spacing: -.04em; color: #fff; }
+  .ld-brand-tag { font: 800 1.35vh/1 var(--fe-font); letter-spacing: .22em; color: var(--fe-dim); padding-left: 12px; border-left: 1px solid rgba(255, 255, 255, .2); }
+
+  .load-card { position: absolute; left: 6vw; right: 6vw; top: 16vh; }
+  .ld-kicker { font: 800 clamp(11px, 1.6vh, 16px)/1 var(--fe-font); letter-spacing: .3em; color: var(--fe-accent); margin-bottom: 1.4vh; }
+  .load-card h1 { margin: 0; font: 900 clamp(34px, 9vh, 104px)/.95 var(--fe-font); letter-spacing: -.01em; text-transform: uppercase; color: #fff;
+    text-shadow: 0 0 24px rgba(54, 179, 255, .45), 0 6px 0 rgba(0, 0, 0, .5); animation: ld-slide .7s cubic-bezier(.2, .8, .2, 1) both; }
+  .load-card h1 canvas { max-width: 100%; height: auto !important; }
+  @keyframes ld-slide { from { opacity: 0; transform: translateX(-40px); } to { opacity: 1; transform: none; } }
+  #load-map { color: #9fd6f6; }
+  .ld-underline { width: min(340px, 40vw); height: 4px; margin-top: 2.4vh; background: linear-gradient(90deg, var(--fe-accent), transparent); }
+
+  .ld-tip { position: absolute; left: 6vw; bottom: 22vh; width: min(620px, 80vw); padding: 2vh 24px 2vh 22px; background: rgba(0, 0, 0, .55); border-left: 4px solid var(--fe-accent);
+    backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+  .ld-tip-head { font: 800 clamp(11px, 1.5vh, 14px)/1 var(--fe-font); letter-spacing: .24em; color: var(--fe-accent); margin-bottom: 1vh; }
+  #load-tip { font: 600 clamp(15px, 2.3vh, 22px)/1.4 var(--fe-font); color: #eef6fb; min-height: 2.8em; transition: opacity .35s ease; }
+  #load-tip.out { opacity: 0; }
+
+  .ld-foot { position: absolute; left: 6vw; right: 6vw; bottom: 0; height: 15vh; display: flex; align-items: center; gap: 4vw; }
+  .ld-status { flex: 1; min-width: 0; }
+  #load-label { font: 600 clamp(12px, 1.7vh, 15px)/1.4 system-ui, sans-serif; color: #a9c6d8; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bar { height: 4px; margin-top: 1.2vh; background: rgba(120, 190, 230, .14); overflow: hidden; }
+  #load-fill { height: 100%; width: 0; background: linear-gradient(90deg, #1f8fe0, #a8e6ff); box-shadow: 0 0 12px rgba(54, 179, 255, .8); transition: width .12s linear; }
+  #load-fill.indeterminate { width: 30%; animation: slide 1.2s linear infinite; transition: none; }
+  @keyframes slide { from { transform: translateX(-100%); } to { transform: translateX(333%); } }
+
+  .ld-spin { display: flex; align-items: center; gap: 16px; flex: none; }
+  .ld-spin-word { font: 900 clamp(16px, 2.6vh, 26px)/1 var(--fe-font); letter-spacing: .12em; color: #fff; animation: fe-pulse 1.3s ease-in-out infinite; }
+  .ld-board { width: clamp(40px, 7vh, 64px); height: clamp(40px, 7vh, 64px); animation: ld-kickflip 1.6s cubic-bezier(.45, 0, .55, 1) infinite; }
+  @keyframes ld-kickflip {
+    0% { transform: rotate(0) rotateY(0); }
+    50% { transform: rotate(180deg) rotateY(180deg); }
+    100% { transform: rotate(360deg) rotateY(360deg); }
+  }
+
+  #load-note { position: absolute; right: 6vw; top: 1.6vh; height: 4vh; display: flex; align-items: center; gap: 14px; font: 12px/1.3 system-ui, sans-serif; color: #5f7d90; max-width: 52vw; text-align: right; }
+  #load-back { flex: none; font: 800 12px var(--fe-font); letter-spacing: .1em; text-transform: uppercase; padding: 6px 12px; background: transparent; color: #cfe3ef; border: 1px solid #2f6a91; border-radius: 2px; cursor: pointer; }
+  #load-back:hover { background: #123049; }
+  @media (max-width: 720px) { #load-note span { display: none; } .ld-tip { bottom: 20vh; } }
+  @media (prefers-reduced-motion: reduce) {
+    .ld-shot, .ld-grain, .fe-grain, .fe-lights, .fe-title-floor { animation: none !important; }
+  }
+
+  #touch-controls { display: none; position: fixed; inset: 0; z-index: 5; pointer-events: none;
+    user-select: none; -webkit-user-select: none; touch-action: none; }
+  body.touch-screen.in-game:not(.paused) #touch-controls { display: block; }
+  #touch-controls > * { pointer-events: auto; position: absolute; touch-action: none; }
+  .tc-stick { width: 132px; height: 132px; border-radius: 50%; background: rgba(10, 20, 30, .28);
+    border: 2px solid rgba(255, 255, 255, .28); bottom: max(22px, env(safe-area-inset-bottom)); }
+  .tc-left { left: max(22px, env(safe-area-inset-left)); }
+  .tc-right { right: max(150px, calc(env(safe-area-inset-right) + 128px)); }
+  .tc-knob { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px 0 0 -28px;
+    border-radius: 50%; background: rgba(255, 255, 255, .55); box-shadow: 0 2px 8px rgba(0, 0, 0, .4); }
+  .tc-button { width: 54px; height: 54px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+    font: 800 15px/1 system-ui, sans-serif; color: #fff; background: rgba(10, 20, 30, .45) center / 82% no-repeat;
+    border: 2px solid rgba(255, 255, 255, .3); }
+  .tc-button.glyph { background-color: rgba(0, 0, 0, .25); border-color: transparent; }
+  .tc-button.down { transform: scale(.88); filter: brightness(1.4); }
+  .tc-a { right: max(78px, calc(env(safe-area-inset-right) + 56px)); bottom: max(22px, env(safe-area-inset-bottom)); }
+  .tc-b { right: max(18px, env(safe-area-inset-right)); bottom: max(80px, calc(env(safe-area-inset-bottom) + 58px)); }
+  .tc-x { right: max(138px, calc(env(safe-area-inset-right) + 116px)); bottom: max(80px, calc(env(safe-area-inset-bottom) + 58px)); width: 46px; height: 46px; }
+  .tc-y { right: max(78px, calc(env(safe-area-inset-right) + 56px)); bottom: max(138px, calc(env(safe-area-inset-bottom) + 116px)); }
+  .tc-lt, .tc-lb { left: max(22px, env(safe-area-inset-left)); width: 64px; height: 44px; border-radius: 10px; }
+  .tc-rt, .tc-rb { right: max(18px, env(safe-area-inset-right)); width: 64px; height: 44px; border-radius: 10px; }
+  .tc-lt, .tc-rt { top: max(64px, calc(env(safe-area-inset-top) + 48px)); }
+  .tc-lb, .tc-rb { top: max(116px, calc(env(safe-area-inset-top) + 100px)); }
+  .tc-start, .tc-back { top: max(14px, env(safe-area-inset-top)); width: 46px; height: 34px; border-radius: 8px; }
+  .tc-start { left: calc(50% + 6px); }
+  .tc-back { left: calc(50% - 52px); }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="skate-canvas" tabindex="0"></canvas></div>
+<div id="panel"></div>
+<div id="loading" hidden>
+  <div class="ld-shot"></div>
+  <div class="ld-stripes"></div>
+  <div class="ld-grain"></div>
+  <div class="ld-vignette"></div>
+  <div class="ld-bar-top"></div>
+  <div class="ld-bar-bottom"></div>
+
+  <div class="ld-brand"><span class="ld-brand-mark">skate.</span><span class="ld-brand-tag">FAN GAME</span></div>
+  <div id="load-note">
+    <span>Game data streams from your own converted copy of Skate 3. The first load is the slow one.</span>
+    <button id="load-back">Back</button>
+  </div>
+
+  <div class="load-card">
+    <div class="ld-kicker">NOW HEADING TO</div>
+    <h1>Loading <span id="load-map"></span></h1>
+    <div class="ld-underline"></div>
+  </div>
+
+  <div class="ld-tip">
+    <div class="ld-tip-head">SKATE TIP</div>
+    <div id="load-tip"></div>
+  </div>
+
+  <div class="ld-foot">
+    <div class="ld-status">
+      <div id="load-label">Starting…</div>
+      <div class="bar"><div id="load-fill"></div></div>
+    </div>
+    <div class="ld-spin" aria-hidden="true">
+      <span class="ld-spin-word">LOADING</span>
+      <svg class="ld-board" viewBox="0 0 64 64">
+
+        <g transform="rotate(-35 32 32)">
+          <rect x="24" y="4" width="16" height="56" rx="8" fill="#0d1a24" stroke="#fff" stroke-width="2.5"/>
+          <line x1="26" y1="15" x2="38" y2="15" stroke="#3fc1ff" stroke-width="2"/>
+          <line x1="26" y1="49" x2="38" y2="49" stroke="#3fc1ff" stroke-width="2"/>
+          <rect x="19" y="13" width="5" height="5" rx="1.5" fill="#fff"/><rect x="40" y="13" width="5" height="5" rx="1.5" fill="#fff"/>
+          <rect x="19" y="46" width="5" height="5" rx="1.5" fill="#fff"/><rect x="40" y="46" width="5" height="5" rx="1.5" fill="#fff"/>
+        </g>
+      </svg>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const MANIFEST = "https://cdn.jsdelivr.net/gh/thirstygithub/s3wp@7f517e5ed4881b13e425da3fc0ee60da2e8b40f0/packs-manifest.json";
+  const MIRROR = location.origin + "/gameparts";
+  const SOURCES = [
+    "https://cdn.jsdelivr.net/gh/thirstygithub/s3wp@7f517e5ed4881b13e425da3fc0ee60da2e8b40f0/parts",
+    "https://raw.githubusercontent.com/thirstygithub/s3wp/7f517e5ed4881b13e425da3fc0ee60da2e8b40f0/parts",
+    MIRROR
+  ];
+  const MAIN = "https://cdn.jsdelivr.net/gh/thirstygithub/s3wp@33b1cae9beed4f7d02a41c372d7097f093034d70/main.js?v=9798389b2cfa";
+  const CHUNK = 19 * 1024 * 1024;
+  const WORKERS = 6;
+  const CACHE = "skate-packs:v2";
+
+  const state = {
+    manifest: null,
+    packs: new Map(),
+    total: 0,
+    loaded: 0,
+    done: 0,
+    count: 0,
+    rate: 0,
+    mark: 0,
+    marked: 0,
+    paint: 0,
+    started: 0,
+    cache: undefined,
+    cacheBroken: 0,
+    closed: false
+  };
+
+  const ui = {};
+
+  function build() {
+    const style = document.createElement("style");
+    style.textContent = `
+      #skate-load{position:fixed;inset:0;z-index:2147483647;background:#000;color:#fff;
+        display:flex;align-items:center;justify-content:center;
+        font:13px/1.45 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+      #skate-load[data-done]{display:none}
+      #skate-load .ld{width:min(440px,74vw)}
+      #skate-load .label{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:#6b6b6b}
+      #skate-load .pct{font-size:46px;line-height:1.1;font-weight:600;letter-spacing:-.03em;
+        margin:4px 0 18px;font-variant-numeric:tabular-nums}
+      #skate-load .track{height:3px;background:#1b1b1b;overflow:hidden}
+      #skate-load .fill{height:100%;width:0;background:#fff;transition:width .2s linear}
+      #skate-load .meta{margin-top:14px;font-size:12px;color:#8a8a8a;font-variant-numeric:tabular-nums}
+      #skate-load .err{margin-top:12px;font-size:12px;color:#ff7a7a;white-space:pre-wrap}
+      #skate-load .retry{margin-top:14px;display:none;background:none;border:1px solid #333;
+        color:#ddd;font:inherit;font-size:12px;padding:7px 14px;cursor:pointer;border-radius:2px}
+      #skate-load .retry:hover{border-color:#666;color:#fff}
+    `;
+    const box = document.createElement("div");
+    box.id = "skate-load";
+    box.innerHTML = `
+      <div class="ld">
+        <div class="label">loading</div>
+        <div class="pct">0%</div>
+        <div class="track"><div class="fill"></div></div>
+        <div class="meta">reading pack list</div>
+        <div class="err"></div>
+        <button class="retry" type="button">reload</button>
+      </div>
+    `;
+    document.head.appendChild(style);
+    (document.body || document.documentElement).appendChild(box);
+    ui.box = box;
+    ui.pct = box.querySelector(".pct");
+    ui.fill = box.querySelector(".fill");
+    ui.meta = box.querySelector(".meta");
+    ui.err = box.querySelector(".err");
+    ui.retry = box.querySelector(".retry");
+    ui.retry.addEventListener("click", () => location.reload());
+  }
+
+  function gb(bytes) {
+    return (bytes / 1e9).toFixed(2);
+  }
+
+  function clock(seconds) {
+    if (seconds < 60) return `${Math.max(1, Math.round(seconds))}s left`;
+    const minutes = Math.round(seconds / 60);
+    if (minutes < 60) return `${minutes} min left`;
+    return `${(minutes / 60).toFixed(1)} h left`;
+  }
+
+  function render(force) {
+    if (!state.total) return;
+    const now = Date.now();
+    if (!force && now - state.paint < 90) return;
+    state.paint = now;
+    const percent = Math.min(100, Math.floor((state.loaded / state.total) * 100));
+    if (now - state.mark > 800) {
+      const moved = state.loaded - state.marked;
+      const instant = (moved / (now - state.mark)) * 1000;
+      const average = (state.loaded / Math.max(1, now - state.started)) * 1000;
+      state.rate = average > 0 ? average : instant;
+      state.mark = now;
+      state.marked = state.loaded;
+    }
+    ui.pct.textContent = percent + "%";
+    ui.fill.style.width = percent + "%";
+    const parts = [`${gb(state.loaded)} / ${gb(state.total)} GB`,
+      `${state.done}/${state.count} packs`];
+    if (percent < 100 && state.rate > 0) {
+      parts.push(clock((state.total - state.loaded) / state.rate));
+      parts.push(`${(state.rate / 1e6).toFixed(1)} MB/s`);
+    }
+    ui.meta.textContent = parts.join("  \u00b7  ");
+  }
+
+  function fail(message) {
+    state.closed = true;
+    ui.err.textContent = message;
+    ui.retry.style.display = "inline-block";
+  }
+
+  async function openCache() {
+    if (state.cache !== undefined) return state.cache;
+    state.cache = null;
+    try {
+      if (typeof caches === "undefined" || !window.isSecureContext) return null;
+      state.cache = await caches.open(CACHE);
+    } catch (error) {
+      state.cache = null;
+    }
+    return state.cache;
+  }
+
+  function cacheKey(name, entry) {
+    return `${location.origin}/__skate_pack/v2/${encodeURIComponent(name)}@${entry.size}`;
+  }
+
+  async function readCache(name, entry) {
+    const cache = await openCache();
+    if (!cache) return null;
+    try {
+      const hit = await cache.match(cacheKey(name, entry));
+      if (!hit) return null;
+      const blob = await hit.blob();
+      if (blob.size !== entry.size) {
+        cache.delete(cacheKey(name, entry)).catch(() => {});
+        return null;
+      }
+      return blob;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  async function writeCache(name, entry, blob) {
+    const cache = await openCache();
+    if (!cache) return;
+    try {
+      await cache.put(cacheKey(name, entry), new Response(blob));
+    } catch (error) {
+      state.cacheBroken += 1;
+      if (state.cacheBroken >= 2) state.cache = null;
+    }
+  }
+
+  async function loadManifest() {
+    const candidates = [MANIFEST, `${MIRROR}/packs-manifest.json`,
+      "https://raw.githubusercontent.com/thirstygithub/s3wp/7f517e5ed4881b13e425da3fc0ee60da2e8b40f0/packs-manifest.json"];
+    let last = null;
+    for (const url of candidates) {
+      try {
+        const response = await fetch(url, { cache: "no-store" });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const parsed = await response.json();
+        if (!parsed || typeof parsed !== "object" || !Object.keys(parsed).length) {
+          throw new Error("empty pack list");
+        }
+        return parsed;
+      } catch (error) {
+        last = error;
+      }
+    }
+    throw new Error(`could not read the pack list${last ? ` (${last.message})` : ""}`);
+  }
+
+  async function readPart(part, floor) {
+    let last = null;
+    for (const base of SOURCES) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const suffix = attempt ? `?r=${Date.now()}` : "";
+        const url = `${base}/${part}${suffix}`;
+        try {
+          const response = await fetch(url, { cache: attempt ? "no-store" : "force-cache" });
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          const declared = Number(response.headers.get("content-length")) || 0;
+          if (floor && declared && declared < floor) throw new Error("short body");
+          const chunks = [];
+          let size = 0;
+          if (response.body && response.body.getReader) {
+            const reader = response.body.getReader();
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              chunks.push(value);
+              size += value.length;
+              state.loaded += value.length;
+              render();
+            }
+          } else {
+            const buffer = new Uint8Array(await response.arrayBuffer());
+            chunks.push(buffer);
+            size += buffer.length;
+            state.loaded += buffer.length;
+            render();
+          }
+          if (floor && size < floor) throw new Error("short body");
+          const bytes = new Uint8Array(size);
+          let at = 0;
+          for (const chunk of chunks) {
+            bytes.set(chunk, at);
+            at += chunk.length;
+          }
+          return bytes;
+        } catch (error) {
+          last = error;
+        }
+      }
+    }
+    throw new Error(`${part}: ${(last && last.message) || "unavailable"}`);
+  }
+
+  async function loadPack(name) {
+    if (state.packs.has(name)) return state.packs.get(name);
+    const entry = state.manifest[name];
+    const saved = await readCache(name, entry);
+    if (saved) {
+      state.packs.set(name, saved);
+      state.loaded += entry.size;
+      state.done += 1;
+      render();
+      return saved;
+    }
+    const buffers = [];
+    let size = 0;
+    const parts = entry.parts;
+    for (let index = 0; index < parts.length; index++) {
+      const floor = index < parts.length - 1 ? CHUNK : 0;
+      const bytes = await readPart(parts[index], floor);
+      buffers.push(bytes);
+      size += bytes.length;
+    }
+    if (size !== entry.size) throw new Error(`${name}: got ${size} of ${entry.size} bytes`);
+    const blob = new Blob(buffers, { type: entry.type || "application/octet-stream" });
+    state.packs.set(name, blob);
+    state.done += 1;
+    render();
+    writeCache(name, entry, blob);
+    return blob;
+  }
+
+  function packFor(url) {
+    if (!state.manifest) return null;
+    const clean = String(url).split(/[?#]/)[0];
+    const base = clean.slice(clean.lastIndexOf("/") + 1);
+    return Object.prototype.hasOwnProperty.call(state.manifest, base) ? base : null;
+  }
+
+  async function serve(name, init) {
+    const blob = await loadPack(name);
+    const method = ((init && init.method) || "GET").toUpperCase();
+    const size = blob.size;
+    const type = state.manifest[name].type || "application/octet-stream";
+    if (method === "HEAD") {
+      return new Response(null, {
+        status: 200,
+        headers: { "Content-Type": type, "Content-Length": String(size), "Accept-Ranges": "bytes" }
+      });
+    }
+    let range = null;
+    const headers = init && init.headers;
+    if (headers) {
+      try {
+        range = new Headers(headers).get("range");
+      } catch (error) {
+        range = null;
+      }
+      if (!range) {
+        for (const key of Object.keys(headers)) {
+          if (key.toLowerCase() === "range") range = headers[key];
+        }
+      }
+    }
+    const match = range ? /^bytes=(\d*)-(\d*)$/.exec(String(range).trim()) : null;
+    if (!match || (!match[1] && !match[2])) {
+      return new Response(blob, {
+        status: 200,
+        headers: { "Content-Type": type, "Content-Length": String(size), "Accept-Ranges": "bytes" }
+      });
+    }
+    let start = match[1] ? Number(match[1]) : 0;
+    let end = match[2] ? Number(match[2]) : size - 1;
+    if (!match[1]) {
+      start = Math.max(0, size - Number(match[2]));
+      end = size - 1;
+    }
+    end = Math.min(end, size - 1);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || start > end || start >= size) {
+      return new Response(null, { status: 416, headers: { "Content-Range": `bytes */${size}` } });
+    }
+    return new Response(blob.slice(start, end + 1), {
+      status: 206,
+      headers: {
+        "Content-Type": type,
+        "Content-Length": String(end - start + 1),
+        "Content-Range": `bytes ${start}-${end}/${size}`,
+        "Accept-Ranges": "bytes"
+      }
+    });
+  }
+
+  function intercept() {
+    const native = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+      const url = typeof input === "string" ? input : (input && input.url) || String(input);
+      const name = packFor(url);
+      if (name) {
+        return serve(name, init).catch((error) => {
+          console.error("[skate] pack failed:", name, error);
+          throw error;
+        });
+      }
+      return native(input, init);
+    };
+  }
+
+  function boot() {
+    const script = document.createElement("script");
+    script.type = "module";
+    script.src = MAIN;
+    script.onerror = () => fail("could not load the game engine");
+    document.body.appendChild(script);
+  }
+
+  async function run() {
+    state.manifest = await loadManifest();
+    const eager = Object.keys(state.manifest).filter((name) => !state.manifest[name].lazy);
+    state.count = eager.length;
+    state.total = eager.reduce((sum, name) => sum + state.manifest[name].size, 0);
+    state.started = Date.now();
+    state.mark = Date.now();
+    state.marked = 0;
+    render();
+    try {
+      localStorage.setItem("skate3-pack-url",
+        `${location.origin}/games/__packs__/skate3-game-data.zip`);
+    } catch (error) {  }
+    let cursor = 0;
+    const workers = [];
+    for (let slot = 0; slot < WORKERS; slot++) {
+      workers.push((async () => {
+        for (;;) {
+          const index = cursor++;
+          if (index >= eager.length || state.closed) return;
+          await loadPack(eager[index]);
+        }
+      })());
+    }
+    try {
+      await Promise.all(workers);
+    } catch (error) {
+      fail(String((error && error.message) || error));
+      throw error;
+    }
+    state.loaded = state.total;
+    state.done = state.count;
+    render(true);
+    ui.box.setAttribute("data-done", "");
+    intercept();
+    boot();
+  }
+
+  build();
+  run().catch((error) => console.error("[skate] load failed:", error));
+})();
+</script>
+</body>
+</html>

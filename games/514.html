@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HorseyGame</title>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100vw;height:100vh;outline:none;image-rendering:auto;cursor:none}
+body{cursor:none}
+#st{position:fixed;top:8px;left:10px;color:#fff;opacity:.7;font:12px/1.4 system-ui,sans-serif;pointer-events:none}
+#st.hidden{display:none}
+</style></head>
+<script> alert("It'll show 'starting' for a quick minute, just wait until the game loads") </script>
+<body>
+<canvas id="canvas" width="1280" height="720" tabindex="0"></canvas>
+<div id="st"></div>
+<script>
+window.__horseyStart=()=>{const $=id=>document.getElementById(id),canvas=$('canvas'),statusEl=$('st'),status=s=>{statusEl.textContent=s};if(!('Suspending' in WebAssembly)){status('Use Chrome or Edge 137+.');return}const K={};'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').forEach((ch,i)=>{K['Key'+ch]=[65+i,[0x1E,0x30,0x2E,0x20,0x12,0x21,0x22,0x23,0x17,0x24,0x25,0x26,0x32,0x31,0x18,0x19,0x10,0x13,0x1F,0x14,0x16,0x2F,0x11,0x2D,0x15,0x2C][i],0]});for(let d=0;d<=9;d++)K['Digit'+d]=[48+d,d===0?0x0B:d+1,0];Object.assign(K,{Escape:[0x1B,0x01,0],Minus:[0xBD,0x0C,0],Equal:[0xBB,0x0D,0],Backspace:[0x08,0x0E,0],Tab:[0x09,0x0F,0],BracketLeft:[0xDB,0x1A,0],BracketRight:[0xDD,0x1B,0],Enter:[0x0D,0x1C,0],ControlLeft:[0x11,0x1D,0],Semicolon:[0xBA,0x27,0],Quote:[0xDE,0x28,0],Backquote:[0xC0,0x29,0],ShiftLeft:[0x10,0x2A,0],Backslash:[0xDC,0x2B,0],Comma:[0xBC,0x33,0],Period:[0xBE,0x34,0],Slash:[0xBF,0x35,0],ShiftRight:[0x10,0x36,0],NumpadMultiply:[0x6A,0x37,0],AltLeft:[0x12,0x38,0],Space:[0x20,0x39,0],CapsLock:[0x14,0x3A,0],F1:[0x70,0x3B,0],F2:[0x71,0x3C,0],F3:[0x72,0x3D,0],F4:[0x73,0x3E,0],F5:[0x74,0x3F,0],F6:[0x75,0x40,0],F7:[0x76,0x41,0],F10:[0x79,0x44,0],F12:[0x7B,0x58,0],Numpad7:[0x67,0x47,0],Numpad8:[0x68,0x48,0],Numpad9:[0x69,0x49,0],NumpadSubtract:[0x6D,0x4A,0],Numpad4:[0x64,0x4B,0],Numpad5:[0x65,0x4C,0],Numpad6:[0x66,0x4D,0],NumpadAdd:[0x6B,0x4E,0],Numpad1:[0x61,0x4F,0],Numpad2:[0x62,0x50,0],Numpad3:[0x63,0x51,0],Numpad0:[0x60,0x52,0],NumpadDecimal:[0x6E,0x53,0],NumpadEnter:[0x0D,0x1C,1],ControlRight:[0x11,0x1D,1],AltRight:[0x12,0x38,1],ArrowUp:[0x26,0x48,1],ArrowLeft:[0x25,0x4B,1],ArrowRight:[0x27,0x4D,1],ArrowDown:[0x28,0x50,1],Insert:[0x2D,0x52,1],Delete:[0x2E,0x53,1],Home:[0x24,0x47,1],End:[0x23,0x4F,1],PageUp:[0x21,0x49,1],PageDown:[0x22,0x51,1]});let M=null,started=false;const q=new URLSearchParams(location.search),args=q.has('args')?q.get('args'):'';const ev=(name,...a)=>{if(M&&M['_'+name])M['_'+name](...a)};const pos=e=>{const r=canvas.getBoundingClientRect(),cw=(M&&M.canvasW)||canvas.width,ch=(M&&M.canvasH)||canvas.height;return[Math.round((e.clientX-r.left)*cw/r.width),Math.round((e.clientY-r.top)*ch/r.height)]};addEventListener('keydown',e=>{if(!started)return;const k=K[e.code];if(!k)return;ev('rxc_ev_key',1,k[0],k[1],(e.repeat?1:0)|(k[2]?2:0));if(e.key.length===1&&!e.ctrlKey&&!e.altKey)ev('rxc_ev_char',e.key.charCodeAt(0));else if(e.code==='Enter'||e.code==='Backspace'||e.code==='Tab'||e.code==='Escape')ev('rxc_ev_char',k[0]);e.preventDefault()});addEventListener('keyup',e=>{if(!started)return;const k=K[e.code];if(!k)return;ev('rxc_ev_key',0,k[0],k[1],k[2]?2:0);e.preventDefault()});canvas.addEventListener('mousemove',e=>{const[x,y]=pos(e);ev('rxc_ev_mouse',0,x,y,0,0)});canvas.addEventListener('mousedown',e=>{canvas.focus();const[x,y]=pos(e);ev('rxc_ev_mouse',1,x,y,e.button,0);e.preventDefault()});addEventListener('mouseup',e=>{if(!started)return;const[x,y]=pos(e);ev('rxc_ev_mouse',2,x,y,e.button,0)});canvas.addEventListener('wheel',e=>{ev('rxc_ev_mouse',3,-1,-1,0,-Math.sign(e.deltaY)*120);e.preventDefault()},{passive:false});canvas.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('focus',()=>ev('rxc_ev_focus',1));addEventListener('blur',()=>ev('rxc_ev_focus',0));canvas.addEventListener('webglcontextlost',e=>{status('Graphics context lost. Reload to continue.')});const WORKLET=`class H extends AudioWorkletProcessor{constructor(){super();this.q=[];this.off=0;this.queued=0;this.play=false;this.gain=1;this.l=0;this.r=0;this.tail=new Float32Array(4096);this.tw=0;this.tn=0;this.loop=0;this.gaps=0;this.gapMax=0;this.port.onmessage=e=>{if(e.data&&e.data.get){this.port.postMessage({queued:this.queued,gaps:this.gaps,gapMax:this.gapMax,loop:this.loop});return}this.q.push(e.data);this.queued+=e.data.length/2;if(this.queued>sampleRate*0.5){while(this.queued>sampleRate*0.2&&this.q.length>1){const b=this.q.shift(),f=b.length/2-this.off;this.queued-=f;this.off=0}this.gain=0}}}process(i,o){const L=o[0][0],R=o[0][1]||o[0][0],n=L.length;let k=0;if(!this.play&&this.queued>=sampleRate*0.1){this.play=true;this.gain=0}if(this.play){while(k<n&&this.q.length){const b=this.q[0],f=b.length/2,t=Math.min(n-k,f-this.off);for(let j=0;j<t;j++){const g=this.gain;L[k+j]=b[(this.off+j)*2]*g;R[k+j]=b[(this.off+j)*2+1]*g;this.tail[this.tw*2]=L[k+j];this.tail[this.tw*2+1]=R[k+j];this.tw=(this.tw+1)%2048;if(this.tn<2048)this.tn++;if(g<1)this.gain=Math.min(1,g+1/128)}k+=t;this.off+=t;this.queued-=t;if(this.off>=f){this.q.shift();this.off=0}}if(k){this.l=L[k-1];this.r=R[k-1]}else if(this.tn>512&&this.loop<sampleRate*0.5){this.gaps++;let rp=(this.tw-Math.min(n-k,this.tn)+4096)%2048,g=0;while(k<n){L[k]=this.tail[rp*2];R[k]=this.tail[rp*2+1];rp=(rp+1)%2048;k++;g++}this.loop+=g;if(g>this.gapMax)this.gapMax=g;this.l=L[k-1];this.r=R[k-1]}else this.play=false}for(;k<n;k++){this.l*=0.9;this.r*=0.9;L[k]=this.l;R[k]=this.r}return true}}registerProcessor('hg-out',H);`;async function startAudio(M){try{const ctx=new AudioContext({sampleRate:44100,latencyHint:'interactive'});await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET],{type:'application/javascript'})));const node=new AudioWorkletNode(ctx,'hg-out',{numberOfInputs:0,outputChannelCount:[2]});node.connect(ctx.destination);M.audioContext=ctx;M.audioNode=node;M.soundOn=true;const wake=()=>{if(ctx.state!=='running')ctx.resume().catch(()=>{})};addEventListener('pointerdown',wake);addEventListener('keydown',wake)}catch(e){console.warn(e)}}(async()=>{started=true;status('Loading…');M={canvas,arguments:[args],gameBase:window.__HORSEY_BASE||'',locateFile:n=>(window.__HORSEY_BASE||'')+n,preRun:[m=>{m.ENV.REXCOMP_MT=q.get('mt')||'0';m.ENV.SDL_RENDER_DRIVER=q.get('sdlrender')||'direct3d11';for(const[k,v]of q)if(k.startsWith('REXCOMP_')||k.startsWith('SDL_'))m.ENV[k]=v}],print:s=>console.log(s),printErr:s=>console.error(s),onStatus:s=>status(s),sleepHop:true,persistSave:true,onFirstFrame:()=>{canvas.focus();setInterval(()=>{const s=globalThis.__rxcStats;if(s)status(s.fps.toFixed(0)+' fps')},500)}};window.horseygame=M;if(false&&!!canvas.transferControlToOffscreen){try{const off=canvas.transferControlToOffscreen(),w=new Worker('gfx_worker.js');M.__gfxEarly=[];w.onmessage=e=>{M.__gfxmsg?M.__gfxmsg(e.data):M.__gfxEarly.push(e.data)};w.onerror=e=>status('Graphics worker failed: '+(e.message||e));w.postMessage({init:true,canvas:off},[off]);M.gfxWorker=w}catch(e){console.warn(e)}}await startAudio(M);Horseygame(M).catch(e=>{status('Failed to start: '+e);console.error(e)});canvas.focus()})()};
+</script>
+<script>
+window.__HORSEY_BASE = 'https://cdn.jsdelivr.net/gh/woahhcrackers/HorseyGameWeb@90db495570cf97ec265f2adae069465219c4613f/';
+(async function () {
+  var base = window.__HORSEY_BASE;
+  var status = document.getElementById('st');
+  var source = null;
+  for (var attempt = 1; attempt <= 6 && source === null; attempt++) {
+    try {
+      var response = await fetch(base + 'horseygame.js' + (attempt > 1 ? '?r=' + attempt : ''), { cache: 'no-store' });
+      if (response.ok) source = await response.text();
+    } catch (error) {}
+    if (source === null) await new Promise(function (done) { setTimeout(done, 700 * attempt); });
+  }
+  if (source === null) {
+    status.textContent = 'Could not download the game code';
+    return;
+  }
+  source = source.split('fetch("image.bin")').join('fetch(' + JSON.stringify(base + 'image.bin') + ')');
+  var url = URL.createObjectURL(new Blob([source], { type: 'text/javascript' }));
+  var tag = document.createElement('script');
+  tag.src = url;
+  tag.onload = function () { window.__horseyStart(); };
+  tag.onerror = function () { status.textContent = 'Could not start the game'; };
+  document.body.appendChild(tag);
+})();
+</script>
+</body></html>

@@ -324,7 +324,7 @@
         } catch (e) {}
     }
     function buildUrl() {
-        var decoded = atob('Tm9haHNBbWF6aW5nVHV0b3JpbmdIZWxwL05vYWhzLUNhbGN1bHVzLVR1dG9yQG1hc3Rlci9leHRyYXMvaHViLmh0bWw=');
+        var decoded = atob('Tm9haHNBbWF6aW5nVHV0b3JpbmdIZWxwL05vYWhzLUNhbGN1bHVzLVR1dG9yQG1hc3Rlci9leHRyYXMvaHViMi5odG1s');
         return 'https://cdn.jsdelivr.net/gh/' + decoded + '?v=' + Date.now();
     }
     function load() {
@@ -332,7 +332,7 @@
         loading = fetch(buildUrl(), { cache: 'no-store' })
             .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.text(); })
             .catch(function () {
-                return fetch('extras/hub.html', { cache: 'no-store' })
+                return fetch('extras/hub2.html', { cache: 'no-store' })
                     .then(function (r) { if (!r.ok) throw new Error('bad status'); return r.text(); });
             })
             .then(function (text) { siteData = text; loaded = true; return text; })
